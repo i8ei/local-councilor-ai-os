@@ -73,40 +73,82 @@
 
 ## クイックスタート
 
-必要なものは **Python 3.11以上** と **Git** のみです（外部ライブラリのインストール不要）。
+必要なものは **Python 3.11以上** のみです（外部ライブラリのインストール不要）。
+
+### おすすめ：AIに丸投げして始める（コマンド不要）
+
+プログラミングやコマンド操作に慣れていない方は、**AIエージェントにそのまま任せる**のが一番簡単です。このリポジトリにはAI向けの実行手順書（[`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md)）が同梱されています。
+
+1. このリポジトリをPCに置く（GitHub右上の **Code → Download ZIP** で展開するか、`git clone https://github.com/i8ei/local-councilor-ai-os.git`）
+2. お使いのAIエージェント（Claude Code / Antigravity / Codex / Cursor 等）で、このフォルダを開く
+3. 次のひとことをそのまま送る（自治体名はご自身のまちに書き換えてください）：
+
+```text
+太良町の行政分析環境を作ってください。コマンドは分からないので、対話で案内しながら進めてください。
+```
+
+AIが手順書を読み込み、基礎データの取得・決算検算・例規や議事録の取り込み・最初の分析まで一歩ずつ対話で伴走します。
+
+<details>
+<summary><strong>📌 実際に何が作れる？（出力サンプル：太良町実証モデルのEBPM質問カード）</strong></summary>
+
+決算データと過去答弁を突き合わせると、たとえば以下のような質問・政策設計カードが自動生成されます（全文は [`templates/examples/ebpm-card-disability-welfare.md`](templates/examples/ebpm-card-disability-welfare.md)）。
+
+> **【EBPM質問・政策設計カード】障害福祉費の不用額常態化と在宅独自支援へのシフト**
+> - **エビデンス（4カ年決算推移）**：令和4〜7年度で毎年 6,200万〜1.37億円の不用額が継続（**4年間累計 約4.0億円**／不用率 10.5%〜21.4%）。町単独一般財源だけでも年間 1,500万〜3,400万円が未執行のまま拘束。
+> - **過去答弁**：決算審査特別委員会で「給付決定見込み数と実利用実績の乖離」と答弁済み。
+> - **政策提言（質問）**：①前年踏襲の過大計上を実受給実績ベースへ見直す ②浮いた町単独一般財源（約2,000万円）を、国の制度の谷間にある在宅レスパイト助成や移動支援へシフトできないか。
+> - **次回検証KPI**：不用率を 10.0% 未満へ圧縮／独自支援の利用件数 年間20件以上。
+
+</details>
+
+---
+
+### 手動で進める（CLI・開発者向け）
+
+DBの保存先は再起動で消えないフォルダ（以下では `~/councilor-data/tara/`）を使うのがおすすめです。
 
 ```bash
 git clone https://github.com/i8ei/local-councilor-ai-os.git
 cd local-councilor-ai-os
+mkdir -p ~/councilor-data/tara
 ```
 
-### Step 1. 自治体の基礎データを取り込む（Bootstrap）
+#### Step 1. 自治体の基礎データを取り込む（Bootstrap）
 ```bash
 # 例：太良町の基礎データ（人口ピラミッド・財政指標・決算収支）を一括取得
-python3 -m bootstrap.cli 太良町
+python3 -m bootstrap.cli 太良町 --out-dir ~/councilor-data/tara/bootstrap
 ```
 
-### Step 2. 例規や議事録を取り込む（Ingest）
+#### Step 2. 例規や議事録を取り込む（Ingest）
 ```bash
+# まずプロファイルから例規の取込コマンドを確認（初回は --limit 3 で疎通確認）
+python3 -m source_profiles ingest-command --municipality 太良町 --kind regulations
+
 # 例：太良町例規集を取り込む
 python3 -m modules.regulations.vendor_greiki \
   --base-url "https://www1.g-reiki.net/town.tara/" \
-  --db /tmp/tara-regulations.db
+  --db ~/councilor-data/tara/regulations.db
 
-# 例：太良町議会の議事録PDFを取り込む（親見出し・会議名を自動結合）
+# 例：自治体HPのPDF/HTML議事録を取り込む（プリセットをコピーして index_url と council_name を設定）
+cp modules/minutes_db/presets/pdf-index-all.json ~/councilor-data/tara/minutes_config.json
 python3 -m modules.minutes_db.ingest \
   --adapter static \
-  --config /path/to/minutes_config.json \
-  --db /tmp/tara-minutes.db
+  --config ~/councilor-data/tara/minutes_config.json \
+  --db ~/councilor-data/tara/minutes.db \
+  --limit 2
+# 問題なければ --limit 2 を外して全件取得
 ```
 
-### Step 3. 複数年度の決算データを自動取得・検算する（Settlement）
+#### Step 3. 複数年度の決算データを自動取得・検算する（Settlement）
 ```bash
 # 総務省ポータルから過去3年度分の決算データを自動取得・CSV変換・検算
 python3 -m modules.settlement_review.vendor_soumu \
   --municipality "太良町" \
   --years 2022 2023 2024 \
-  --db /tmp/tara-settlement.db
+  --db ~/councilor-data/tara/settlement.db
+
+python3 -m modules.settlement_review.verify_totals ~/councilor-data/tara/settlement.db
 ```
 
 > [!TIP]
@@ -115,18 +157,18 @@ python3 -m modules.settlement_review.vendor_soumu \
 > 本OSでは、総務省データから「マクロの決算DB（款・項）」を自動構築する基盤と、1円のズレも許さない「自動検算ツール（`verify_totals`）」を用意しています。  
 > 個別事業（目・節）の最深部データは、AIと一緒にご自身のまちのデータベースを手元で育ててみてください。正しい型と検算ツールを活用することで、差額ゼロの確かなデータベースを一歩ずつ整えていくことができます。
 
-### Step 4. EBPM質問・政策設計カードを自動生成する（Bridge）
+#### Step 4. EBPM質問・政策設計カードを自動生成する（Bridge）
 ```bash
 # 決算の課題（不用額・未収金）と議事録の過去答弁を照合した質問カードを出力
 python3 -m modules.settlement_review.bridge \
-  --db /tmp/tara-settlement.db \
-  --minutes-db /tmp/tara-minutes.db \
+  --db ~/councilor-data/tara/settlement.db \
+  --minutes-db ~/councilor-data/tara/minutes.db \
   --municipality "太良町" \
   --format ebpm-card \
-  --ebpm-out-dir ~/my-vault/EBPM_Cards
+  --ebpm-out-dir ~/councilor-data/tara/EBPM_Cards
 ```
 
-### Step 5. 見取り図ノート（MOC）を生成する
+#### Step 5. 見取り図ノート（MOC）を生成する
 ```bash
 # ワークスペース内に自治体データ見取り図ノートを自動生成
 python3 -m lcaios dashboard --vault '/path/to/your/markdown-workspace' --write-vault
@@ -147,6 +189,8 @@ python3 -m lcaios dashboard --vault '/path/to/your/markdown-workspace' --write-v
 
 ```text
 local-councilor-ai-os/
+├── AGENTS.md        # AIエージェント向け伴走ガイド（CLAUDE.md から参照）
+├── CLAUDE.md        # Claude Code 向け入口
 ├── source_profiles/ # 全国の自治体公式データプロファイル（1,741自治体）
 ├── modules/         # 各種データ処理モジュール（議事録・例規・予算・決算）
 ├── workflows/       # 実務ワークフロー（EBPM質問設計・決算審査等）
@@ -159,6 +203,7 @@ local-councilor-ai-os/
 
 ## ドキュメント一覧
 
+- [AIエージェント向け伴走ガイド (`AGENTS.md`)](AGENTS.md) / [Claude Code入口 (`CLAUDE.md`)](CLAUDE.md)
 - [EBPM質問・政策設計ワークフロー (`workflows/ebpm-policy-design.md`)](workflows/ebpm-policy-design.md)
 - [EBPM質問カードテンプレート (`templates/ebpm-question-card.md`)](templates/ebpm-question-card.md)
 - [EBPM質問カード公式実例集 (`templates/examples/`)](templates/examples/)
