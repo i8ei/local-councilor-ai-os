@@ -8,25 +8,21 @@
     "minutes": {
       "status": "ready",
       "adapter": "static",
-      "index_url": "https://www.town.tara.lg.jp/chosei/_1010/_1414/_1454.html",
+      "index_url": "https://www.town.tara.lg.jp/chosei/_1010/_1414.html",
       "config": {
         "pdf": true
       },
       "evidence": [
         {
-          "url": "https://www.town.tara.lg.jp/chosei/_1010/_1414/_1454.html",
-          "observed_on": "https://www.town.tara.lg.jp/chosei/_1010/_1414.html",
-          "fetched_at": "2026-08-27T13:51:05Z"
-        },
-        {
-          "url": "https://www.town.tara.lg.jp/chosei/_1010/_1414/_1454.html",
-          "observed_on": "https://www.town.tara.lg.jp/chosei/_1010/_1414/_1454.html",
-          "sha256": "28bae0ded954ea569e1df18b1cc721f9f1c73a5278825d70357a61532827ed0c",
-          "fetched_at": "2026-08-27T13:29:51Z"
+          "url": "https://www.town.tara.lg.jp/chosei/_1010/_1414.html",
+          "observed_on": "https://www.town.tara.lg.jp/chosei/_1010.html",
+          "sha256": "a997ab5d26e4e4f652155cef225d496ea6a7d9bc0dfd584a6aedf094e799a69b",
+          "fetched_at": "2026-12-03T09:54:26Z"
         }
       ],
-      "verified_at": "2026-08-27T13:51:05Z",
-      "verified_by": "verify --live"
+      "verified_at": "2026-12-03T09:54:26Z",
+      "verified_by": "live-check",
+      "notes": "本会議（令和元年〜令和8年の年別ページ）および決算審査特別委員会会議録への親索引ページ。年別リンクを1段たどる2階層構成（modules/minutes_db/presets/year-index-two-level.json 相当）。旧index_url(_1454.html)は決算審査特別委員会会議録のみだったため2026-12-03に修正。"
     },
     "regulations": {
       "status": "ready",
